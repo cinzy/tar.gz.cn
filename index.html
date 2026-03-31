@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>在线解压 tar.gz</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f5f7fa; color: #333; min-height: 100vh; }
+    .container { max-width: 900px; margin: 0 auto; padding: 40px 20px; }
+    h1 { text-align: center; margin-bottom: 30px; color: #1a1a2e; }
+    .upload-area { border: 2px dashed #4a90d9; border-radius: 12px; padding: 50px 20px; text-align: center; background: #fff; cursor: pointer; transition: all 0.3s; }
+    .upload-area:hover, .upload-area.dragover { border-color: #2563eb; background: #eff6ff; }
+    .upload-area p { margin-top: 10px; color: #666; }
+    .upload-area svg { width: 48px; height: 48px; fill: #4a90d9; }
+    #file-input { display: none; }
+    .status { margin-top: 20px; padding: 12px 16px; border-radius: 8px; display: none; }
+    .status.info { display: block; background: #e0f2fe; color: #0369a1; }
+    .status.error { display: block; background: #fee2e2; color: #dc2626; }
+    .status.success { display: block; background: #dcfce7; color: #16a34a; }
+    .file-list { margin-top: 20px; background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); display: none; }
+    .file-list-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid #eee; }
+    .file-list-header h3 { font-size: 16px; }
+    .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; transition: background 0.2s; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
+    .file-tree { padding: 10px 0; max-height: 500px; overflow-y: auto; }
+    .tree-item { display: flex; align-items: center; padding: 8px 20px; border-bottom: 1px solid #f5f5f5; }
+    .tree-item:hover { background: #f9fafb; }
+    .tree-item .icon { margin-right: 8px; flex-shrink: 0; }
+    .tree-item .name { flex: 1; word-break: break-all; }
+    .tree-item .size { color: #999; font-size: 13px; margin-left: 12px; white-space: nowrap; }
+    .indent { display: inline-block; width: 20px; flex-shrink: 0; }
+    .spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid #e5e7eb; border-top-color: #2563eb; border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 8px; vertical-align: middle; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>在线解压 tar.gz</h1>
+    <div class="upload-area" id="upload-area">
+      <svg viewBox="0 0 24 24"><path d="M19.35 10.04A7.49 7.49 0 0012 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 000 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+      <p>点击或拖拽上传 tar.gz 文件</p>
+      <input type="file" id="file-input" accept=".tar.gz,.tgz">
+    </div>
+    <div class="status" id="status"></div>
+    <div class="file-list" id="file-list">
+      <div class="file-list-header">
+        <h3 id="file-count"></h3>
+        <button class="btn btn-primary" id="download-all">下载全部 (tar)</button>
+      </div>
+      <div class="file-tree" id="file-tree"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/fflate@0.8.2/umd/index.js"></script>
+  <script>
+    const uploadArea = document.getElementById('upload-area');
+    const fileInput = document.getElementById('file-input');
+    const statusEl = document.getElementById('status');
+    const fileListEl = document.getElementById('file-list');
+    const fileTreeEl = document.getElementById('file-tree');
+    const fileCountEl = document.getElementById('file-count');
+    const downloadAllBtn = document.getElementById('download-all');
+    let extractedFiles = [];
+    let originalFileName = '';
+
+    uploadArea.addEventListener('click', () => fileInput.click());
+    uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+    uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+    uploadArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadArea.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', () => { if (fileInput.files.length) handleFile(fileInput.files[0]); });
+
+    function setStatus(msg, type) {
+      statusEl.textContent = msg;
+      statusEl.className = 'status ' + type;
+    }
+
+    function handleFile(file) {
+      const name = file.name.toLowerCase();
+      if (!name.endsWith('.tar.gz') && !name.endsWith('.tgz')) {
+        setStatus('请上传 .tar.gz 或 .tgz 文件', 'error');
+        return;
+      }
+      originalFileName = file.name.replace(/\.tgz$/, '').replace(/\.tar\.gz$/, '');
+      setStatus('正在解压...', 'info');
+      fileListEl.style.display = 'none';
+      extractedFiles = [];
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const gzipData = new Uint8Array(reader.result);
+          const tarData = fflate.gunzipSync(gzipData);
+          extractedFiles = parseTar(tarData);
+          renderFileTree();
+          setStatus(`成功解压 ${extractedFiles.length} 个文件`, 'success');
+        } catch (err) {
+          setStatus('解压失败: ' + err.message, 'error');
+          console.error(err);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function parseTar(buffer) {
+      const files = [];
+      let offset = 0;
+      const decoder = new TextDecoder();
+
+      while (offset < buffer.length - 512) {
+        const nameEnd = buffer.indexOf(0, offset);
+        if (nameEnd === -1 || nameEnd > offset + 100) break;
+        const name = decoder.decode(buffer.slice(offset, nameEnd)).replace(/\0/g, '');
+        if (!name) break;
+
+        const sizeStr = decoder.decode(buffer.slice(offset + 124, offset + 136)).replace(/\0/g, '').trim();
+        const size = parseInt(sizeStr, 8) || 0;
+        const typeFlag = String.fromCharCode(buffer[offset + 156]);
+
+        const fileData = buffer.slice(offset + 512, offset + 512 + size);
+        files.push({
+          name: name,
+          size: size,
+          isDirectory: typeFlag === '5' || name.endsWith('/'),
+          data: typeFlag === '5' ? null : new Uint8Array(fileData)
+        });
+
+        const blockCount = Math.ceil(size / 512);
+        offset += 512 + blockCount * 512;
+      }
+      return files;
+    }
+
+    function renderFileTree() {
+      fileTreeEl.innerHTML = '';
+      extractedFiles.forEach((file, index) => {
+        const item = document.createElement('div');
+        item.className = 'tree-item';
+        const depth = file.name.split('/').filter(Boolean).length - 1;
+        const indent = '<span class="indent"></span>'.repeat(Math.min(depth, 5));
+        const icon = file.isDirectory ? '📁' : getFileIcon(file.name);
+        const sizeStr = file.isDirectory ? '-' : formatSize(file.size);
+
+        item.innerHTML = `
+          ${indent}<span class="icon">${icon}</span>
+          <span class="name">${escapeHtml(file.name)}</span>
+          <span class="size">${sizeStr}</span>
+          ${!file.isDirectory ? `<button class="btn btn-primary btn-sm" style="margin-left:8px" onclick="downloadFile(${index})">下载</button>` : ''}
+        `;
+        fileTreeEl.appendChild(item);
+      });
+      fileCountEl.textContent = `共 ${extractedFiles.length} 个文件`;
+      fileListEl.style.display = 'block';
+    }
+
+    function getFileIcon(name) {
+      const ext = name.split('.').pop().toLowerCase();
+      const icons = { js: '📄', ts: '📄', py: '🐍', html: '🌐', css: '🎨', json: '📋', md: '📝', jpg: '🖼️', jpeg: '🖼️', png: '🖼️', gif: '🖼️', svg: '🖼️', zip: '📦', txt: '📃' };
+      return icons[ext] || '📄';
+    }
+
+    function formatSize(bytes) {
+      if (bytes === 0) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(1024));
+      return (bytes / Math.pow(1024, i)).toFixed(i ? 1 : 0) + ' ' + units[i];
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function downloadFile(index) {
+      const file = extractedFiles[index];
+      if (file.isDirectory) return;
+      const blob = new Blob([file.data]);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.name.split('/').pop();
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    downloadAllBtn.addEventListener('click', () => {
+      if (!extractedFiles.length) return;
+      const tar = createTar(extractedFiles);
+      const blob = new Blob([tar]);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalFileName + '.tar';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    function createTar(files) {
+      let totalSize = 0;
+      files.forEach(f => {
+        const blockSize = f.data ? Math.ceil(f.data.length / 512) * 512 : 0;
+        totalSize += 512 + blockSize;
+      });
+      totalSize += 1024;
+      const buffer = new ArrayBuffer(totalSize);
+      const view = new Uint8Array(buffer);
+      let offset = 0;
+      const encoder = new TextEncoder();
+
+      files.forEach(f => {
+        for (let i = 0; i < 512; i++) view[offset + i] = 0;
+        const nameBytes = encoder.encode(f.name);
+        view.set(nameBytes, offset);
+        const sizeStr = f.data ? f.data.length.toString(8).padStart(11, '0') : '0'.repeat(11);
+        view.set(encoder.encode(sizeStr), offset + 124);
+        view.set(encoder.encode('0000777' + '\0'), offset + 100);
+        view.set(encoder.encode('0000000' + '\0'), offset + 108);
+        view.set(encoder.encode('0000000' + '\0'), offset + 116);
+        const now = Math.floor(Date.now() / 1000).toString(8).padStart(11, '0');
+        view.set(encoder.encode(now), offset + 136);
+        view[offset + 156] = f.isDirectory ? 0x35 : 0x30;
+        view.set(encoder.encode('ustar\0'), offset + 257);
+        view.set(encoder.encode('00'), offset + 263);
+
+        for (let i = 148; i < 156; i++) view[offset + i] = 0x20;
+        let checksum = 0;
+        for (let i = 0; i < 512; i++) checksum += view[offset + i];
+        const chkStr = checksum.toString(8).padStart(6, '0') + '\0 ';
+        view.set(encoder.encode(chkStr), offset + 148);
+
+        if (f.data) {
+          view.set(f.data, offset + 512);
+          const blockSize = Math.ceil(f.data.length / 512) * 512;
+          offset += 512 + blockSize;
+        } else {
+          offset += 512;
+        }
+      });
+      return view;
+    }
+  </script>
+</body>
+</html>
