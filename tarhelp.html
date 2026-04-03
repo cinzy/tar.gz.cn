@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>tar 命令使用指南</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f5f7fa; color: #333; min-height: 100vh; }
+    .container { max-width: 900px; margin: 0 auto; padding: 40px 20px; }
+    h1 { text-align: center; margin-bottom: 30px; color: #1a1a2e; }
+    h2 { margin-top: 30px; margin-bottom: 15px; color: #2563eb; border-bottom: 2px solid #e5e7eb; padding-bottom: 8px; }
+    h3 { margin-top: 20px; margin-bottom: 10px; color: #374151; }
+    
+    .intro { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 25px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .intro p { margin-bottom: 12px; line-height: 1.6; }
+    .intro code { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; font-family: monospace; }
+    
+    .command-section { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 25px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .command-grid { display: grid; grid-template-columns: 1fr; gap: 15px; margin-top: 15px; }
+    
+    .command-card { background: #f9fafb; border-radius: 8px; padding: 15px; border-left: 4px solid #2563eb; }
+    .command-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .command-title h4 { color: #1a1a2e; }
+    .command-type { background: #2563eb; color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+    
+    .command-example { background: #1a1a2e; color: #e5e7eb; padding: 12px; border-radius: 6px; margin-top: 8px; font-family: monospace; overflow-x: auto; }
+    .command-example .prompt { color: #10b981; }
+    .command-example .comment { color: #9ca3af; }
+    
+    .description { margin-top: 10px; line-height: 1.5; color: #4b5563; }
+    
+    .common-options { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 25px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .options-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    .options-table th { background: #f9fafb; padding: 12px 15px; text-align: left; border-bottom: 2px solid #e5e7eb; color: #374151; }
+    .options-table td { padding: 12px 15px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+    .options-table tr:hover { background: #f9fafb; }
+    .option-flag { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; font-family: monospace; color: #dc2626; }
+    
+    .usage-section { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 25px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .usage-example { background: #f0f9ff; border-left: 4px solid #0ea5e9; padding: 15px; margin-top: 15px; border-radius: 0 8px 8px 0; }
+    .usage-example h4 { color: #0369a1; margin-bottom: 8px; }
+    
+    .back-link { text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb; }
+    .btn { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; transition: background 0.2s; text-decoration: none; display: inline-block; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>tar 命令使用指南</h1>
+    
+    <div class="intro">
+      <h2>什么是 tar 命令？</h2>
+      <p><code>tar</code>（Tape ARchive）是一个在 Unix 和类 Unix 系统中用于归档文件的命令行工具。它最初设计用于将多个文件打包到磁带存档中，现在广泛用于文件归档和数据备份。</p>
+      <p>tar 可以将多个文件和目录组合成一个单独的归档文件（通常称为 tarball），同时保留文件的权限、所有权和时间戳等信息。</p>
+    </div>
+    
+    <div class="command-section">
+      <h2>基本语法</h2>
+      <p>tar 命令的基本语法格式为：</p>
+      <div class="command-example">
+        <span class="prompt">$ </span>tar [选项] [归档文件] [文件/目录...]
+      </div>
+    </div>
+    
+    <div class="common-options">
+      <h2>常用选项</h2>
+      <table class="options-table">
+        <thead>
+          <tr>
+            <th>选项</th>
+            <th>描述</th>
+            <th>说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code class="option-flag">-c</code> 或 <code class="option-flag">--create</code></td>
+            <td>创建新的归档文件</td>
+            <td>用于打包文件</td>
+          </tr>
+          <tr>
+            <td><code class="option-flag">-x</code> 或 <code class="option-flag">--extract</code></td>
+            <td>从归档中提取文件</td>
+            <td>用于解包文件</td>
+          </tr>
+          <tr>
+            <td><code class="option-flag">-t</code> 或 <code class="option-flag">--list</code></td>
+            <td>列出归档文件内容</td>
+            <td>查看归档中包含的文件</td>
+          </tr>
+          <tr>
+            <td><code class="option-flag">-f</code> 或 <code class="option-flag">--file</code></td>
+            <td>指定归档文件名</td>
+            <td>必须指定归档文件时使用</td>
+          </tr>
+          <tr>
+            <td><code class="option-flag">-v</code> 或 <code class="option-flag">--verbose</code></td>
+            <td>显示详细处理信息</td>
+            <td>显示正在处理的文件</td>
+          </tr>
+          <tr>
+            <td><code class="option-flag">-z</code> 或 <code class="option-flag">--gzip</code></td>
+            <td>使用 gzip 压缩/解压</td>
+            <td>用于 .tar.gz 或 .tgz 文件</td>
+          </tr>
+          <tr>
+            <td><code class="option-flag">-j</code> 或 <code class="option-flag">--bzip2</code></td>
+            <td>使用 bzip2 压缩/解压</td>
+            <td>用于 .tar.bz2 文件</td>
+          </tr>
+          <tr>
+            <td><code class="option-flag">-J</code> 或 <code class="option-flag">--xz</code></td>
+            <td>使用 xz 压缩/解压</td>
+            <td>用于 .tar.xz 文件</td>
+          </tr>
+          <tr>
+            <td><code class="option-flag">-C</code> 或 <code class="option-flag">--directory</code></td>
+            <td>切换到指定目录</td>
+            <td>解压到指定目录</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    
+    <div class="command-section">
+      <h2>常用操作示例</h2>
+      <div class="command-grid">
+        
+        <div class="command-card">
+          <div class="command-title">
+            <h4>创建 tar 归档</h4>
+            <span class="command-type">打包</span>
+          </div>
+          <div class="command-example">
+            <span class="prompt">$ </span>tar -cvf archive.tar file1.txt file2.txt directory/
+          </div>
+          <p class="description">将 file1.txt、file2.txt 和 directory/ 打包到 archive.tar 文件中</p>
+        </div>
+        
+        <div class="command-card">
+          <div class="command-title">
+            <h4>创建压缩归档</h4>
+            <span class="command-type">压缩打包</span>
+          </div>
+          <div class="command-example">
+            <span class="prompt">$ </span>tar -czvf archive.tar.gz directory/
+          </div>
+          <p class="description">将 directory/ 打包并用 gzip 压缩成 archive.tar.gz</p>
+        </div>
+        
+        <div class="command-card">
+          <div class="command-title">
+            <h4>列出归档内容</h4>
+            <span class="command-type">查看</span>
+          </div>
+          <div class="command-example">
+            <span class="prompt">$ </span>tar -tzvf archive.tar.gz
+          </div>
+          <p class="description">查看 archive.tar.gz 中包含的文件列表和详细信息</p>
+        </div>
+        
+        <div class="command-card">
+          <div class="command-title">
+            <h4>解压 tar 归档</h4>
+            <span class="command-type">解包</span>
+          </div>
+          <div class="command-example">
+            <span class="prompt">$ </span>tar -xvf archive.tar
+          </div>
+          <p class="description">解压 archive.tar 到当前目录</p>
+        </div>
+        
+        <div class="command-card">
+          <div class="command-title">
+            <h4>解压压缩归档</h4>
+            <span class="command-type">解压缩</span>
+          </div>
+          <div class="command-example">
+            <span class="prompt">$ </span>tar -xzvf archive.tar.gz
+          </div>
+          <p class="description">解压 gzip 压缩的 archive.tar.gz 到当前目录</p>
+        </div>
+        
+        <div class="command-card">
+          <div class="command-title">
+            <h4>解压到指定目录</h4>
+            <span class="command-type">指定路径</span>
+          </div>
+          <div class="command-example">
+            <span class="prompt">$ </span>tar -xzvf archive.tar.gz -C /path/to/target/
+          </div>
+          <p class="description">将 archive.tar.gz 解压到 /path/to/target/ 目录</p>
+        </div>
+        
+      </div>
+    </div>
+    
+    <div class="usage-section">
+      <h2>常见使用场景</h2>
+      
+      <div class="usage-example">
+        <h4>场景 1：备份整个项目</h4>
+        <div class="command-example">
+          <span class="prompt">$ </span>tar -czvf project-backup-$(date +%Y%m%d).tar.gz /path/to/project/
+        </div>
+        <p>创建带日期戳的项目备份压缩包</p>
+      </div>
+      
+      <div class="usage-example">
+        <h4>场景 2：只打包特定文件类型</h4>
+        <div class="command-example">
+          <span class="prompt">$ </span>tar -czvf source-code.tar.gz --exclude=*.log --exclude=node_modules/ /path/to/project/
+        </div>
+        <p>打包项目但排除日志文件和 node_modules 目录</p>
+      </div>
+      
+      <div class="usage-example">
+        <h4>场景 3：远程服务器备份</h4>
+        <div class="command-example">
+          <span class="prompt">$ </span>ssh user@server "tar -czf - /data/" | cat > local-backup.tar.gz
+        </div>
+        <p>通过 SSH 远程打包并下载到本地</p>
+      </div>
+      
+    </div>
+    
+    <div class="back-link">
+      <a href="index.html" class="btn btn-primary">返回在线解压工具</a>
+    </div>
+    
+  </div>
+</body>
+</html>
